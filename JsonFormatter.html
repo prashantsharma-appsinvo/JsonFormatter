@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON Formatter</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #16a085;
+    background: linear-gradient(180deg, #18ab8e 0%, #15967f 100%);
+    color: #22303f;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    flex: 0 0 auto;
+    background: #22303f;
+    color: #fff;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .2px; }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .top-actions select {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 13px;
+    color: #22303f;
+    background: #fff;
+    border: 1px solid rgba(255, 255, 255, .5);
+    border-radius: 4px;
+    outline: none;
+    cursor: pointer;
+  }
+  .top-actions button {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(255, 255, 255, .1);
+    border: 2px solid rgba(255, 255, 255, .85);
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s ease;
+  }
+  .top-actions button:hover { background: rgba(255, 255, 255, .22); }
+  .top-actions button:active { transform: translateY(1px); }
+  .top-actions button.primary { background: #fff; color: #12856e; }
+  .top-actions button.primary:hover { background: #f0fbf8; }
+
+  main {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 12px 16px 14px;
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .input-card { flex: 0 0 42%; max-width: 620px; min-width: 280px; }
+  .output-card { flex: 1 1 auto; }
+  .input-card .editor { flex: 1 1 auto; }
+  .input-card.collapsed { display: none; }
+
+  .input-fab {
+    display: none;
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 60;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 22px;
+    background: #22303f;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: inherit;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+    cursor: pointer;
+  }
+  .input-fab:hover { background: #2e4053; }
+  .input-fab.show { display: inline-flex; }
+  .output-card.fullscreen ~ .input-fab { display: none !important; }
+
+  .toolbar {
+    flex: 0 0 auto;
+    background: #22303f;
+    color: #dfe6ee;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-height: 46px;
+  }
+  .toolbar .label { font-size: 12px; letter-spacing: .8px; text-transform: uppercase; opacity: .85; }
+  .toolbar .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .toolbar button {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, .28);
+    color: #fff;
+    font-size: 12px;
+    padding: 4px 9px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .toolbar button:hover { background: rgba(255, 255, 255, .14); }
+  .toolbar button.active { background: #fff; color: #22303f; border-color: #fff; font-weight: 700; }
+
+  .seg { display: inline-flex; border: 1px solid rgba(255, 255, 255, .28); border-radius: 3px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 4px 10px; }
+  .seg button + button { border-left: 1px solid rgba(255, 255, 255, .28); }
+
+  .editor {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+  .gutter {
+    flex: 0 0 auto;
+    min-width: 46px;
+    padding: 12px 10px 12px 8px;
+    background: #f1f3f5;
+    color: #9aa3ad;
+    text-align: right;
+    white-space: pre;
+    overflow: hidden;
+    user-select: none;
+    border-right: 1px solid #e3e7eb;
+  }
+  .editor textarea {
+    flex: 1 1 auto;
+    width: 100%;
+    border: 0;
+    outline: none;
+    resize: none;
+    padding: 12px 14px;
+    margin: 0;
+    font: inherit;
+    line-height: inherit;
+    color: #1f2933;
+    background: transparent;
+    white-space: pre;
+    overflow: auto;
+    tab-size: 2;
+  }
+  .editor input {
+    flex: 1 1 auto;
+    width: 100%;
+    border: 0;
+    outline: none;
+    padding: 10px 14px;
+    margin: 0;
+    font: inherit;
+    line-height: 1.6;
+    color: #1f2933;
+    background: transparent;
+    white-space: pre;
+    overflow-x: auto;
+  }
+  .editor textarea::placeholder,
+  .editor input::placeholder { color: #a8b0b8; }
+  .statusbar {
+    flex: 0 0 auto;
+    background: #f1f3f5;
+    border-top: 1px solid #e3e7eb;
+    color: #77818c;
+    font-size: 11.5px;
+    padding: 4px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .goto {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    margin-left: auto;
+  }
+  .goto label { font-size: 11px; color: #77818c; }
+  .goto input {
+    width: 3ch;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 4px;
+    font-size: 11.5px;
+    font-family: inherit;
+    color: #22303f;
+    background: #fff;
+    border: 1px solid #d5dbe1;
+    border-radius: 3px;
+    outline: none;
+    text-align: center;
+  }
+  .goto input::-webkit-outer-spin-button,
+  .goto input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .goto input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  .goto input:focus { border-color: #12856e; }
+  .goto button {
+    height: 22px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    color: #fff;
+    background: #12856e;
+    border: 0;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .goto button:hover { background: #0f6f5c; }
+
+  /* Tree view */
+  .tree {
+    display: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 12px 14px;
+    background: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: #1f2933;
+    white-space: normal;
+  }
+  .tree-empty { color: #a8b0b8; }
+  .tree-row { display: flex; align-items: baseline; gap: 4px; min-height: 22px; }
+  .tree-toggle {
+    flex: 0 0 16px;
+    width: 16px;
+    display: inline-block;
+    color: #77818c;
+    cursor: pointer;
+    user-select: none;
+    text-align: center;
+    font-size: 11px;
+  }
+  .tree-toggle:hover { color: #22303f; }
+  .tree-children {
+    margin-left: 9px;
+    padding-left: 12px;
+    border-left: 1px dashed #dfe4e9;
+  }
+  .tree-node.collapsed > .tree-children { display: none; }
+  .tree-key { color: #2f6f9f; }
+  .tree-index { color: #9aa3ad; }
+  .tree-bracket { color: #77818c; }
+  .tree-count { color: #9aa3ad; font-size: 11.5px; margin-left: 6px; }
+  .tv { white-space: pre-wrap; word-break: break-word; }
+  .tv-string { color: #1f8a4c; }
+  .tv-number { color: #b45309; }
+  .tv-boolean { color: #7c3aed; }
+  .tv-null { color: #6b7280; font-style: italic; }
+
+  /* Kotlin view */
+  .kotlin {
+    display: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 12px 14px;
+    background: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #1f2933;
+    white-space: normal;
+  }
+  .kotlin-empty { color: #a8b0b8; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .kotlin-code {
+    display: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    margin: 0;
+    padding: 12px 14px;
+    background: #fff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #1f2933;
+    white-space: pre;
+  }
+  .kt-alias {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #2f6f9f;
+    padding: 2px 0 10px;
+  }
+  .kt-node { margin: 2px 0; }
+  .kt-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.9;
+  }
+  .kt-toggle {
+    flex: 0 0 16px;
+    width: 16px;
+    display: inline-block;
+    color: #77818c;
+    cursor: pointer;
+    user-select: none;
+    text-align: center;
+    font-size: 11px;
+  }
+  .kt-toggle:hover { color: #22303f; }
+  .kt-title { color: #22303f; font-weight: 700; }
+  .kt-count { color: #9aa3ad; font-size: 11.5px; }
+  .kt-body {
+    margin-left: 9px;
+    padding-left: 12px;
+    border-left: 1px dashed #dfe4e9;
+  }
+  .kt-node.collapsed > .kt-body { display: none; }
+  .kt-field {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.75;
+    padding: 1px 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .kt-anno { color: #7c3aed; }
+  .kt-sig { color: #1f2933; margin-left: 8px; }
+  .kt-prop { color: #2f6f9f; }
+  .kt-type { color: #1f8a4c; }
+  .kt-children { margin-top: 8px; }
+
+  /* Fullscreen output */
+  .output-card.fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    border-radius: 0;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translate(-50%, 30px);
+    max-width: calc(100vw - 32px);
+    padding: 10px 10px 10px 16px;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 13.5px;
+    line-height: 1.45;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+    opacity: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    transition: opacity .18s ease, transform .18s ease;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast-msg { word-break: break-word; white-space: pre-wrap; padding-top: 1px; }
+  .toast-close {
+    flex: 0 0 auto;
+    background: transparent;
+    border: 0;
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    padding: 0 2px;
+    cursor: pointer;
+    opacity: .85;
+  }
+  .toast-close:hover { opacity: 1; }
+  .toast.success { background: #1f9d55; }
+  .toast.error { background: #c0392b; }
+
+  @media (max-width: 820px) {
+    header { padding: 9px 12px; gap: 8px; }
+    header h1 { font-size: 16px; }
+    .top-actions {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .top-actions select { grid-column: 1 / -1; width: 100%; }
+    .top-actions button { padding: 0 4px; font-size: 12px; }
+    main { padding: 10px 10px 12px; gap: 8px; flex-direction: column; }
+    .input-card { flex: 0 0 auto; max-width: none; min-width: 0; width: 100%; }
+    .input-card .editor { flex: 0 0 auto; height: clamp(120px, 28vh, 240px); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>JSON Formatter</h1>
+  <div class="top-actions">
+    <select id="indent" aria-label="Indentation">
+      <option value="2">2 Tab Space</option>
+      <option value="3">3 Tab Space</option>
+      <option value="4">4 Tab Space</option>
+    </select>
+    <button type="button" id="validateBtn">Validate</button>
+    <button type="button" id="formatBtn" class="primary">Format / Beautify</button>
+    <button type="button" id="minifyBtn">Minify / Compact</button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="card input-card" id="inputCard" aria-label="JSON input">
+    <div class="toolbar">
+      <span class="label">Input</span>
+      <div class="actions">
+        <button type="button" id="sampleBtn">Sample</button>
+        <button type="button" id="clearBtn">Clear</button>
+        <button type="button" id="toggleInputBtn">Minimize</button>
+      </div>
+    </div>
+    <div class="editor">
+      <div class="gutter" id="inputGutter" aria-hidden="true">1</div>
+      <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" placeholder="Paste JSON here..."></textarea>
+    </div>
+    <div class="statusbar">
+      <span id="inputPos">Ln: 1 Col: 1</span>
+      <span id="inputInfo">Chars: 0</span>
+      <span class="goto">
+        <label for="inputGotoLine">Ln</label>
+        <input type="number" id="inputGotoLine" min="1" value="1" inputmode="numeric">
+        <label for="inputGotoCol">Col</label>
+        <input type="number" id="inputGotoCol" min="1" value="1" inputmode="numeric">
+        <button type="button" id="inputGotoBtn">Go</button>
+      </span>
+    </div>
+  </section>
+
+  <section class="card output-card" id="outputCard" aria-label="JSON output">
+    <div class="toolbar">
+      <span class="label">Output</span>
+      <div class="actions">
+        <div class="seg" role="group" aria-label="Format">
+          <button type="button" id="jsonBtn" class="active">JSON</button>
+          <button type="button" id="kotlinBtn">Kotlin</button>
+        </div>
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" id="codeBtn" class="active">Code</button>
+          <button type="button" id="treeBtn">Tree</button>
+        </div>
+        <button type="button" id="collapseAllBtn" style="display: none">Collapse all</button>
+        <button type="button" id="expandAllBtn" style="display: none">Expand all</button>
+        <button type="button" id="copyBtn">Copy</button>
+        <button type="button" id="downloadBtn">Download</button>
+        <button type="button" id="fullBtn">Full</button>
+      </div>
+    </div>
+    <div class="editor" id="codeView">
+      <div class="gutter" id="outputGutter" aria-hidden="true">1</div>
+      <textarea id="output" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" readonly placeholder="Formatted JSON appears here..."></textarea>
+    </div>
+    <div class="tree" id="treeView" aria-label="Tree view"></div>
+    <pre class="kotlin-code" id="kotlinCodeView" aria-label="Kotlin code"></pre>
+    <div class="kotlin" id="kotlinView" aria-label="Kotlin data classes"></div>
+    <div class="statusbar">
+      <span id="outputInfo">Lines: 0 Chars: 0</span>
+      <span class="goto">
+        <label for="gotoLine">Ln</label>
+        <input type="number" id="gotoLine" min="1" value="1" inputmode="numeric">
+        <label for="gotoCol">Col</label>
+        <input type="number" id="gotoCol" min="1" value="1" inputmode="numeric">
+        <button type="button" id="gotoBtn">Go</button>
+      </span>
+    </div>
+  </section>
+</main>
+
+<button type="button" class="input-fab" id="inputFab" aria-label="Show input">Show input</button>
+
+<div id="toast" class="toast" role="status" aria-live="polite">
+  <span class="toast-msg" id="toastMsg"></span>
+  <button type="button" class="toast-close" id="toastClose" aria-label="Close">&times;</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var input = $("input");
+  var inputGutter = $("inputGutter");
+  var output = $("output");
+  var outputGutter = $("outputGutter");
+  var indentSel = $("indent");
+  var inputPos = $("inputPos");
+  var inputInfo = $("inputInfo");
+  var outputInfo = $("outputInfo");
+  var toast = $("toast");
+  var toastMsg = $("toastMsg");
+  var toastClose = $("toastClose");
+  var inputCard = $("inputCard");
+  var outputCard = $("outputCard");
+  var codeView = $("codeView");
+  var treeView = $("treeView");
+  var kotlinView = $("kotlinView");
+  var jsonBtn = $("jsonBtn");
+  var codeBtn = $("codeBtn");
+  var treeBtn = $("treeBtn");
+  var kotlinBtn = $("kotlinBtn");
+  var kotlinCodeView = $("kotlinCodeView");
+  var collapseAllBtn = $("collapseAllBtn");
+  var expandAllBtn = $("expandAllBtn");
+  var toggleInputBtn = $("toggleInputBtn");
+  var inputFab = $("inputFab");
+  var fullBtn = $("fullBtn");
+  var gotoLine = $("gotoLine");
+  var gotoCol = $("gotoCol");
+  var gotoBtn = $("gotoBtn");
+  var inputGotoLine = $("inputGotoLine");
+  var inputGotoCol = $("inputGotoCol");
+  var inputGotoBtn = $("inputGotoBtn");
+  var toastTimer = null;
+  var currentValue;
+  var hasValue = false;
+  var mainView = "json";
+  var subView = "code";
+  var kotlinText = "";
+
+  var SAMPLE = '{"name":"Prashant","role":"Android Developer","skills":["Android","Kotlin"],"active":true,"projects":[{"id":1,"title":"Kundali App","stars":5},{"id":2,"title":"JSON Formatter","stars":4}]}';
+
+  function showToast(text, type) {
+    clearTimeout(toastTimer);
+    toastMsg.textContent = text;
+    toast.className = "toast show " + type;
+    if (type === "success") {
+      toastTimer = setTimeout(function () {
+        toast.className = "toast";
+      }, 2200);
+    }
+  }
+
+  function lineCount(text) {
+    return text ? text.split("\n").length : 1;
+  }
+
+  function drawGutter(textarea, gutter) {
+    var count = lineCount(textarea.value);
+    var s = "";
+    for (var i = 1; i <= count; i++) s += i + (i === count ? "" : "\n");
+    gutter.textContent = s;
+    gutter.scrollTop = textarea.scrollTop;
+  }
+
+  function fitField(el) {
+    var len = Math.max(2, String(el.value || "").length);
+    el.style.width = (len + 2) + "ch";
+  }
+
+  function updateInputPos() {
+    var pos = input.selectionStart || 0;
+    var before = input.value.slice(0, pos);
+    var line = before.split("\n").length;
+    var col = pos - before.lastIndexOf("\n");
+    inputPos.textContent = "Ln: " + line + " Col: " + col;
+    if (document.activeElement !== inputGotoLine && document.activeElement !== inputGotoCol) {
+      inputGotoLine.value = line;
+      inputGotoCol.value = col;
+      fitField(inputGotoLine);
+      fitField(inputGotoCol);
+    }
+  }
+
+  function goToInputLineCol() {
+    var v = input.value;
+    if (!v) {
+      inputGotoLine.value = 1;
+      inputGotoCol.value = 1;
+      fitField(inputGotoLine);
+      fitField(inputGotoCol);
+      return;
+    }
+    var lines = v.split("\n");
+    var line = Math.max(1, Math.min(parseInt(inputGotoLine.value, 10) || 1, lines.length));
+    var col = Math.max(1, Math.min(parseInt(inputGotoCol.value, 10) || 1, lines[line - 1].length + 1));
+    var pos = 0;
+    for (var i = 0; i < line - 1; i++) pos += lines[i].length + 1;
+    pos += col - 1;
+    inputGotoLine.value = line;
+    inputGotoCol.value = col;
+    fitField(inputGotoLine);
+    fitField(inputGotoCol);
+    inputPos.textContent = "Ln: " + line + " Col: " + col;
+    input.focus();
+    input.setSelectionRange(pos, pos);
+    var lh = parseFloat(window.getComputedStyle(input).lineHeight) || 21.6;
+    input.scrollTop = Math.max(0, (line - 1) * lh - input.clientHeight / 2 + lh / 2);
+    inputGutter.scrollTop = input.scrollTop;
+    var charW = 8.1;
+    input.scrollLeft = Math.max(0, (col - 1) * charW - input.clientWidth / 2);
+  }
+
+  function updateOutputInfo() {
+    var v = output.value;
+    if (!v) {
+      outputInfo.textContent = "Lines: 0 Chars: 0";
+      gotoLine.max = 1;
+      gotoCol.max = 1;
+    } else {
+      outputInfo.textContent = "Lines: " + lineCount(v) + " Chars: " + v.length;
+      gotoLine.max = lineCount(v);
+      gotoCol.max = v.length + 1;
+    }
+  }
+
+  function updateOutputPos() {
+    var pos = output.selectionStart || 0;
+    var before = output.value.slice(0, pos);
+    var line = before.split("\n").length;
+    var col = pos - before.lastIndexOf("\n");
+    gotoLine.value = line;
+    gotoCol.value = col;
+    fitField(gotoLine);
+    fitField(gotoCol);
+  }
+
+  function goToLineCol() {
+    if (mainView !== "json" || subView !== "code") {
+      mainView = "json";
+      subView = "code";
+      updateViewButtons();
+      renderViews();
+    }
+    var v = output.value;
+    if (!v) return;
+    var lines = v.split("\n");
+    var line = Math.max(1, Math.min(parseInt(gotoLine.value, 10) || 1, lines.length));
+    var col = Math.max(1, Math.min(parseInt(gotoCol.value, 10) || 1, lines[line - 1].length + 1));
+    var pos = 0;
+    for (var i = 0; i < line - 1; i++) pos += lines[i].length + 1;
+    pos += col - 1;
+    gotoLine.value = line;
+    gotoCol.value = col;
+    fitField(gotoLine);
+    fitField(gotoCol);
+    output.focus();
+    output.setSelectionRange(pos, pos);
+    var lh = parseFloat(window.getComputedStyle(output).lineHeight) || 21.6;
+    var target = (line - 1) * lh - output.clientHeight / 2 + lh / 2;
+    output.scrollTop = Math.max(0, target);
+    outputGutter.scrollTop = output.scrollTop;
+    var lineStart = pos - (col - 1);
+    var charW = 8.1;
+    output.scrollLeft = Math.max(0, (col - 1) * charW - output.clientWidth / 2);
+  }
+
+  function describeError(err, text) {
+    var msg = (err && err.message) ? err.message : "Invalid JSON";
+    if (/line \d+ column \d+/i.test(msg)) return msg;
+    var posMatch = msg.match(/position (\d+)/i);
+    if (posMatch) {
+      var p = Math.min(Number(posMatch[1]), text.length);
+      var before = text.slice(0, p);
+      var line = before.split("\n").length;
+      var col = p - before.lastIndexOf("\n");
+      return msg + " (line " + line + ", column " + col + ")";
+    }
+    return msg;
+  }
+
+  function parseJSON(text) {
+    try {
+      return { ok: true, value: JSON.parse(text) };
+    } catch (err) {
+      return { ok: false, error: describeError(err, text) };
+    }
+  }
+
+  /* ---------- Auto-fix common JSON errors ---------- */
+
+  function repairJSON(text) {
+    try {
+      var src = String(text).replace(/^\uFEFF/, "");
+      src = src.replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'");
+      var out = "";
+      var i = 0;
+      var len = src.length;
+
+      while (i < len) {
+        var ch = src[i];
+
+        // comments
+        if (ch === "/" && src[i + 1] === "/") {
+          i += 2;
+          while (i < len && src[i] !== "\n" && src[i] !== "\r") i++;
+          continue;
+        }
+        if (ch === "/" && src[i + 1] === "*") {
+          i += 2;
+          while (i < len && !(src[i] === "*" && src[i + 1] === "/")) i++;
+          i += 2;
+          continue;
+        }
+
+        // double-quoted string
+        if (ch === '"') {
+          var j = i + 1;
+          var raw = '"';
+          while (j < len) {
+            var c = src[j];
+            if (c === "\\") {
+              if (j + 1 >= len) { raw += "\\\\"; j++; break; }
+              raw += "\\" + src[j + 1];
+              j += 2;
+              continue;
+            }
+            if (c === '"') { raw += '"'; j++; break; }
+            if (c === "\n") { raw += "\\n"; j++; continue; }
+            if (c === "\r") { raw += "\\r"; j++; continue; }
+            if (c === "\t") { raw += "\\t"; j++; continue; }
+            raw += c;
+            j++;
+          }
+          out += raw;
+          i = j;
+          continue;
+        }
+
+        // single-quoted string
+        if (ch === "'") {
+          var k = i + 1;
+          var decoded = "";
+          while (k < len) {
+            var c2 = src[k];
+            if (c2 === "\\") {
+              var e = src[k + 1];
+              if (e === undefined) { k++; break; }
+              if (e === "n") decoded += "\n";
+              else if (e === "t") decoded += "\t";
+              else if (e === "r") decoded += "\r";
+              else if (e === "b") decoded += "\b";
+              else if (e === "f") decoded += "\f";
+              else if (e === "u") {
+                var code = parseInt(src.substr(k + 2, 4), 16);
+                decoded += isNaN(code) ? "" : String.fromCharCode(code);
+                k += 4;
+              } else decoded += e;
+              k += 2;
+              continue;
+            }
+            if (c2 === "'") { k++; break; }
+            decoded += c2;
+            k++;
+          }
+          out += JSON.stringify(decoded);
+          i = k;
+          continue;
+        }
+
+        // unquoted keys and Python style literals
+        if (/[A-Za-z_$]/.test(ch)) {
+          var w = i;
+          while (i < len && /[A-Za-z0-9_$]/.test(src[i])) i++;
+          var word = src.slice(w, i);
+          var p = i;
+          while (p < len && /\s/.test(src[p])) p++;
+          if (src[p] === ":") {
+            out += JSON.stringify(word);
+          } else if (word === "True") out += "true";
+          else if (word === "False") out += "false";
+          else if (word === "None") out += "null";
+          else out += word;
+          continue;
+        }
+
+        // trailing comma before } or ]
+        if (ch === "}" || ch === "]") {
+          var t = out.length - 1;
+          while (t >= 0 && /\s/.test(out[t])) t--;
+          if (t >= 0 && out[t] === ",") {
+            out = out.slice(0, t) + out.slice(t + 1);
+          }
+          out += ch;
+          i++;
+          continue;
+        }
+
+        out += ch;
+        i++;
+      }
+
+      try {
+        JSON.parse(out);
+        return out;
+      } catch (err1) {
+        var withCommas = addMissingCommas(out);
+        try {
+          JSON.parse(withCommas);
+          return withCommas;
+        } catch (err2) {
+          return null;
+        }
+      }
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function addMissingCommas(text) {
+    var out = "";
+    var last = "start";
+    var i = 0;
+    var len = text.length;
+
+    while (i < len) {
+      var ch = text[i];
+
+      if (/\s/.test(ch)) {
+        out += ch;
+        i++;
+        continue;
+      }
+
+      if (ch === '"') {
+        var j = i + 1;
+        var s = '"';
+        while (j < len) {
+          var c = text[j];
+          if (c === "\\") {
+            s += c + (j + 1 < len ? text[j + 1] : "");
+            j += 2;
+            continue;
+          }
+          s += c;
+          j++;
+          if (c === '"') break;
+        }
+        var p = j;
+        while (p < len && /\s/.test(text[p])) p++;
+        var isKey = text[p] === ":";
+        if (last === "value") {
+          out = out.replace(/\s+$/, "") + ", ";
+        }
+        out += s;
+        last = isKey ? "key" : "value";
+        i = j;
+        continue;
+      }
+
+      if (ch === "{" || ch === "[") {
+        if (last === "value") {
+          out = out.replace(/\s+$/, "") + ", ";
+        }
+        out += ch;
+        last = "open";
+        i++;
+        continue;
+      }
+
+      if (ch === "}" || ch === "]") {
+        out += ch;
+        last = "value";
+        i++;
+        continue;
+      }
+
+      if (ch === ",") {
+        if (last !== "comma" && last !== "open") {
+          out += ch;
+          last = "comma";
+        }
+        i++;
+        continue;
+      }
+
+      if (ch === ":") {
+        out += ch;
+        last = "colon";
+        i++;
+        continue;
+      }
+
+      var token;
+      if (ch === "-" || /[0-9]/.test(ch)) {
+        var numMatch = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(text.slice(i));
+        token = numMatch ? numMatch[0] : ch;
+      } else if (/[A-Za-z]/.test(ch)) {
+        var wordMatch = /^[A-Za-z]+/.exec(text.slice(i));
+        token = wordMatch ? wordMatch[0] : ch;
+      } else {
+        token = ch;
+      }
+      i += token.length;
+      if (last === "value") {
+        out = out.replace(/\s+$/, "") + ", ";
+      }
+      out += token;
+      last = "value";
+    }
+
+    return out;
+  }
+
+  function parseInputText(text) {
+    var parsed = parseJSON(text);
+    if (parsed.ok) return parsed;
+    var fixed = repairJSON(text);
+    if (fixed !== null) {
+      var repaired = parseJSON(fixed);
+      if (repaired.ok) {
+        repaired.autoFixed = true;
+        return repaired;
+      }
+    }
+    return parsed;
+  }
+
+  /* ---------- Tree view ---------- */
+
+  function valueType(v) {
+    if (v === null) return "null";
+    if (Array.isArray(v)) return "array";
+    return typeof v;
+  }
+
+  function primitiveSpan(v) {
+    var span = document.createElement("span");
+    var t = valueType(v);
+    span.className = "tv tv-" + t;
+    span.textContent = t === "string" ? JSON.stringify(v) : String(v);
+    return span;
+  }
+
+  function buildTree(value, key, isIndex) {
+    var t = valueType(value);
+    var row = document.createElement("div");
+    row.className = "tree-row";
+
+    if (t !== "object" && t !== "array") {
+      if (key !== null) {
+        var k = document.createElement("span");
+        k.className = "tree-key";
+        k.textContent = key + ": ";
+        row.appendChild(k);
+      }
+      row.appendChild(primitiveSpan(value));
+      return row;
+    }
+
+    var entries;
+    if (t === "array") {
+      entries = value.map(function (v, i) { return [String(i), v]; });
+    } else {
+      entries = Object.keys(value).map(function (k) { return [k, value[k]]; });
+    }
+
+    var node = document.createElement("div");
+    node.className = "tree-node";
+    var open = t === "array" ? "[" : "{";
+    var close = t === "array" ? "]" : "}";
+
+    var toggle = document.createElement("span");
+    toggle.className = "tree-toggle";
+    toggle.textContent = entries.length ? "\u25BE" : "";
+    if (!entries.length) toggle.style.visibility = "hidden";
+    row.appendChild(toggle);
+
+    if (key !== null) {
+      var kspan = document.createElement("span");
+      kspan.className = isIndex ? "tree-key tree-index" : "tree-key";
+      kspan.textContent = key + ": ";
+      row.appendChild(kspan);
+    }
+
+    var bracket = document.createElement("span");
+    bracket.className = "tree-bracket";
+    bracket.textContent = open + close;
+    row.appendChild(bracket);
+
+    node.appendChild(row);
+
+    if (!entries.length) return node;
+
+    var count = document.createElement("span");
+    count.className = "tree-count";
+    count.textContent = t === "array"
+      ? entries.length + (entries.length === 1 ? " item" : " items")
+      : entries.length + (entries.length === 1 ? " key" : " keys");
+    row.appendChild(count);
+
+    var children = document.createElement("div");
+    children.className = "tree-children";
+    entries.forEach(function (pair) {
+      children.appendChild(buildTree(pair[1], pair[0], t === "array"));
+    });
+    node.appendChild(children);
+
+    toggle.addEventListener("click", function () {
+      var collapsed = node.classList.toggle("collapsed");
+      toggle.textContent = collapsed ? "\u25B8" : "\u25BE";
+      bracket.textContent = collapsed ? open + "\u2026" + close : open + close;
+    });
+
+    return node;
+  }
+
+  function renderTree() {
+    treeView.innerHTML = "";
+    if (!hasValue) {
+      var p = document.createElement("div");
+      p.className = "tree-empty";
+      p.textContent = "Formatted JSON appears here...";
+      treeView.appendChild(p);
+      return;
+    }
+    treeView.appendChild(buildTree(currentValue, null, false));
+  }
+
+  /* ---------- Kotlin data class generator ---------- */
+
+  var KOTLIN_KEYWORDS = {
+    as: 1, break: 1, "class": 1, continue: 1, do: 1, else: 1, "false": 1, "for": 1,
+    "fun": 1, "if": 1, "in": 1, interface: 1, is: 1, "null": 1, object: 1, package: 1,
+    "return": 1, super: 1, this: 1, "throw": 1, "true": 1, "try": 1, typealias: 1,
+    typeof: 1, val: 1, var: 1, when: 1, "while": 1
+  };
+
+  function capitalize(s) {
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  }
+
+  function sanitizeClassName(raw, fallback) {
+    var s = String(raw).replace(/[^A-Za-z0-9]+/g, " ").trim();
+    if (!s) return fallback || "Model";
+    var parts = s.split(/\s+/);
+    var name = parts.map(function (p) { return capitalize(p); }).join("");
+    if (/^[0-9]/.test(name)) name = "_" + name;
+    return name;
+  }
+
+  function singularize(word) {
+    var w = String(word);
+    if (/ies$/i.test(w)) return w.replace(/ies$/i, "y");
+    if (/(ses|xes|zes|ches|shes)$/i.test(w)) return w.replace(/es$/i, "");
+    if (/s$/i.test(w) && !/ss$/i.test(w)) return w.slice(0, -1);
+    return w;
+  }
+
+  function propertyName(key) {
+    var cleaned = String(key).replace(/[^A-Za-z0-9]+/g, " ").trim();
+    if (!cleaned) cleaned = "field";
+    var parts = cleaned.split(/\s+/).filter(Boolean);
+    var name = parts.map(function (p, i) {
+      var word = p;
+      if (/^[A-Z0-9]+$/.test(word) && /[A-Z]/.test(word)) word = word.toLowerCase();
+      if (i === 0) return word.charAt(0).toLowerCase() + word.slice(1);
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    }).join("");
+    if (!name) name = "field";
+    if (/^[0-9]/.test(name)) name = "_" + name;
+    if (KOTLIN_KEYWORDS[name]) name = name + "_";
+    return name;
+  }
+
+  var RESERVED_CLASS_NAMES = {
+    List: 1, MutableList: 1, Map: 1, MutableMap: 1, Set: 1, MutableSet: 1,
+    Collection: 1, Iterable: 1, Array: 1, String: 1, CharSequence: 1,
+    Int: 1, Integer: 1, Long: 1, Short: 1, Byte: 1, Float: 1, Double: 1,
+    Boolean: 1, Char: 1, Any: 1, Unit: 1, Nothing: 1, Number: 1, Enum: 1
+  };
+
+  function nameTaken(name, parent) {
+    if (RESERVED_CLASS_NAMES[name]) return true;
+    if (parent.name === name) return true;
+    for (var i = 0; i < parent.children.length; i++) {
+      if (parent.children[i].name === name) return true;
+    }
+    return false;
+  }
+
+  function uniqueClassName(base, parent) {
+    var name = base || "Model";
+    if (!nameTaken(name, parent)) return name;
+    var candidate = name + "Model";
+    var n = 2;
+    while (nameTaken(candidate, parent)) {
+      candidate = name + n;
+      n++;
+    }
+    return candidate;
+  }
+
+  function numberType(values) {
+    var allInt = values.every(function (v) { return typeof v === "number" && Number.isInteger(v); });
+    if (!allInt) return "Double";
+    var withinInt = values.every(function (v) { return v >= -2147483648 && v <= 2147483647; });
+    if (withinInt) return "Int";
+    var withinLong = values.every(function (v) { return v >= -9223372036854775808 && v <= 9223372036854775807; });
+    if (withinLong) return "Long";
+    return "Double";
+  }
+
+  function createClass(objects, hint, parent, forcedName) {
+    var base = forcedName || sanitizeClassName(hint, "Model");
+    var node = { name: uniqueClassName(base, parent), fields: [], children: [], parent: parent };
+    parent.children.push(node);
+
+    var keys = [];
+    objects.forEach(function (o) {
+      Object.keys(o).forEach(function (k) {
+        if (keys.indexOf(k) === -1) keys.push(k);
+      });
+    });
+
+    var usedProps = {};
+    keys.forEach(function (k) {
+      var samples = [];
+      objects.forEach(function (o) {
+        if (Object.prototype.hasOwnProperty.call(o, k)) samples.push(o[k]);
+      });
+      var t = buildType(samples, k, node);
+      var typeStr = t.type;
+      if (typeStr.slice(-1) !== "?") typeStr += "?";
+      var baseName = propertyName(k);
+      var propName = baseName;
+      var n = 2;
+      while (usedProps[propName]) {
+        propName = baseName + n;
+        n++;
+      }
+      usedProps[propName] = true;
+      node.fields.push({ key: k, name: propName, type: typeStr });
+    });
+
+    return node;
+  }
+
+  function buildArrayType(arrSamples, hint, parentNode) {
+    var elems = [];
+    arrSamples.forEach(function (arr) {
+      arr.forEach(function (e) { elems.push(e); });
+    });
+    if (!elems.length) return "List<Nothing?>";
+    var hasValue = elems.some(function (e) { return e !== null && typeof e !== "undefined"; });
+    if (!hasValue) return "List<Nothing?>";
+    var elemHint = singularize(hint);
+    var elemType = buildType(elems, elemHint, parentNode).type;
+    if (elemType.slice(-1) !== "?") elemType += "?";
+    return "List<" + elemType + ">";
+  }
+
+  function buildType(samples, hint, parentNode) {
+    var nullable = false;
+    var nonNull = [];
+    samples.forEach(function (v) {
+      if (v === null || typeof v === "undefined") nullable = true;
+      else nonNull.push(v);
+    });
+    if (!nonNull.length) return { type: "Any?" };
+
+    var kinds = {};
+    nonNull.forEach(function (v) {
+      var k = Array.isArray(v) ? "array" : typeof v;
+      kinds[k] = true;
+    });
+    var kindList = Object.keys(kinds);
+    var type;
+
+    if (kindList.length > 1) {
+      if (kindList.every(function (k) { return k === "number"; })) {
+        type = "Double";
+      } else if (kinds.object) {
+        var objSamples = nonNull.filter(function (v) {
+          return v !== null && typeof v === "object" && !Array.isArray(v);
+        });
+        var mixedCls = createClass(objSamples, hint, parentNode, sanitizeClassName(hint, "Model"));
+        type = mixedCls.name;
+      } else if (kinds.array) {
+        var arrSamples = nonNull.filter(function (v) { return Array.isArray(v); });
+        type = buildArrayType(arrSamples, hint, parentNode);
+      } else {
+        type = "String";
+      }
+    } else {
+      var k = kindList[0];
+      if (k === "string") {
+        type = "String";
+      } else if (k === "boolean") {
+        type = "Boolean";
+      } else if (k === "number") {
+        type = numberType(nonNull);
+      } else if (k === "object") {
+        var cls = createClass(nonNull, hint, parentNode, sanitizeClassName(hint, "Model"));
+        type = cls.name;
+      } else if (k === "array") {
+        type = buildArrayType(nonNull, hint, parentNode);
+      } else {
+        type = "Any?";
+      }
+    }
+
+    if (nullable && type.charAt(type.length - 1) !== "?") type += "?";
+    return { type: type };
+  }
+
+  function renderClass(node, indent) {
+    var pad = new Array(indent + 1).join("    ");
+    var lines = [];
+
+    if (!node.fields.length) {
+      if (!node.children.length) {
+        lines.push(pad + "class " + node.name);
+        return lines;
+      }
+      lines.push(pad + "class " + node.name + " {");
+      node.children.forEach(function (child, i) {
+        if (i > 0) lines.push("");
+        lines = lines.concat(renderClass(child, indent + 1));
+      });
+      lines.push(pad + "}");
+      return lines;
+    }
+
+    lines.push(pad + "data class " + node.name + "(");
+    node.fields.forEach(function (f, i) {
+      lines.push(pad + "    @SerializedName(" + JSON.stringify(f.key) + ")");
+      lines.push(pad + "    val " + f.name + ": " + f.type + (i < node.fields.length - 1 ? "," : ""));
+    });
+
+    if (node.children.length) {
+      lines.push(pad + ") {");
+      node.children.forEach(function (child, i) {
+        if (i > 0) lines.push("");
+        lines = lines.concat(renderClass(child, indent + 1));
+      });
+      lines.push(pad + "}");
+    } else {
+      lines.push(pad + ")");
+    }
+    return lines;
+  }
+
+  var lastKotlinRoots = [];
+  var lastKotlinAlias = "";
+
+  function generateKotlin(value) {
+    var container = { name: null, children: [], parent: null };
+    var rootType = valueType(value);
+
+    var IMPORT = "import com.google.gson.annotations.SerializedName";
+    lastKotlinRoots = [];
+    lastKotlinAlias = "";
+
+    if (rootType === "object") {
+      createClass([value], "Root", container, "Root");
+    } else if (rootType === "array") {
+      var arrType = buildType([value], "items", container).type;
+      lastKotlinRoots = container.children;
+      lastKotlinAlias = "typealias Root = " + arrType;
+      var lines = [];
+      if (container.children.length) {
+        lines.push(IMPORT);
+        lines.push("");
+      }
+      container.children.forEach(function (child, i) {
+        if (i > 0) lines.push("");
+        lines = lines.concat(renderClass(child, 0));
+      });
+      if (lines.length) lines.push("");
+      lines.push(lastKotlinAlias);
+      return lines.join("\n");
+    } else {
+      var primType = buildType([value], "root", container).type;
+      lastKotlinAlias = "typealias Root = " + primType;
+      return lastKotlinAlias;
+    }
+
+    lastKotlinRoots = container.children;
+    var out = [IMPORT, ""];
+    container.children.forEach(function (child, i) {
+      if (i > 0) out.push("");
+      out = out.concat(renderClass(child, 0));
+    });
+    return out.join("\n");
+  }
+
+  function buildKotlinClassNode(node) {
+    var wrap = document.createElement("div");
+    wrap.className = "kt-node";
+
+    var row = document.createElement("div");
+    row.className = "kt-row";
+
+    var hasBody = node.fields.length > 0 || node.children.length > 0;
+    var toggle = document.createElement("span");
+    toggle.className = "kt-toggle";
+    toggle.textContent = hasBody ? "\u25BE" : "";
+    if (!hasBody) toggle.style.visibility = "hidden";
+    row.appendChild(toggle);
+
+    var title = document.createElement("span");
+    title.className = "kt-title";
+    title.textContent = (node.fields.length ? "data class " : "class ") + node.name;
+    row.appendChild(title);
+
+    if (node.fields.length) {
+      var count = document.createElement("span");
+      count.className = "kt-count";
+      count.textContent = node.fields.length + (node.fields.length === 1 ? " field" : " fields");
+      row.appendChild(count);
+    }
+
+    wrap.appendChild(row);
+
+    if (!hasBody) return wrap;
+
+    var body = document.createElement("div");
+    body.className = "kt-body";
+
+    node.fields.forEach(function (f) {
+      var field = document.createElement("div");
+      field.className = "kt-field";
+
+      var anno = document.createElement("span");
+      anno.className = "kt-anno";
+      anno.textContent = "@SerializedName(" + JSON.stringify(f.key) + ")";
+      field.appendChild(anno);
+
+      var sig = document.createElement("span");
+      sig.className = "kt-sig";
+      sig.appendChild(document.createTextNode("val "));
+      var prop = document.createElement("span");
+      prop.className = "kt-prop";
+      prop.textContent = f.name;
+      sig.appendChild(prop);
+      sig.appendChild(document.createTextNode(": "));
+      var type = document.createElement("span");
+      type.className = "kt-type";
+      type.textContent = f.type;
+      sig.appendChild(type);
+      field.appendChild(sig);
+
+      body.appendChild(field);
+    });
+
+    if (node.children.length) {
+      var kids = document.createElement("div");
+      kids.className = "kt-children";
+      node.children.forEach(function (child) {
+        kids.appendChild(buildKotlinClassNode(child));
+      });
+      body.appendChild(kids);
+    }
+
+    wrap.appendChild(body);
+
+    toggle.addEventListener("click", function () {
+      var collapsed = wrap.classList.toggle("collapsed");
+      toggle.textContent = collapsed ? "\u25B8" : "\u25BE";
+    });
+
+    return wrap;
+  }
+
+  function renderKotlinTree() {
+    kotlinView.innerHTML = "";
+    kotlinView.className = "kotlin";
+
+    if (lastKotlinAlias) {
+      var alias = document.createElement("div");
+      alias.className = "kt-alias";
+      alias.textContent = lastKotlinAlias;
+      kotlinView.appendChild(alias);
+    }
+
+    lastKotlinRoots.forEach(function (root) {
+      kotlinView.appendChild(buildKotlinClassNode(root));
+    });
+  }
+
+  function clearKotlinViews(message) {
+    lastKotlinRoots = [];
+    lastKotlinAlias = "";
+    kotlinCodeView.textContent = message;
+    kotlinCodeView.className = "kotlin-code kotlin-empty";
+    kotlinView.innerHTML = "";
+    kotlinView.className = "kotlin kotlin-empty";
+    kotlinView.textContent = message;
+  }
+
+  function renderKotlin() {
+    var value;
+    var hasAny = false;
+
+    if (hasValue) {
+      value = currentValue;
+      hasAny = true;
+    } else if (input.value.trim()) {
+      var parsed = parseInputText(input.value);
+      if (parsed.ok) {
+        value = parsed.value;
+        hasAny = true;
+      } else {
+        kotlinText = "";
+        clearKotlinViews("Invalid JSON: " + parsed.error);
+        return;
+      }
+    }
+
+    if (!hasAny) {
+      kotlinText = "";
+      clearKotlinViews("Format JSON or paste JSON to get the Kotlin data classes...");
+      return;
+    }
+
+    try {
+      kotlinText = generateKotlin(value);
+      kotlinCodeView.textContent = kotlinText;
+      kotlinCodeView.className = "kotlin-code";
+      renderKotlinTree();
+    } catch (err) {
+      kotlinText = "";
+      clearKotlinViews("Could not build the Kotlin classes: " + (err && err.message ? err.message : "unknown error"));
+    }
+  }
+
+  function updateViewButtons() {
+    jsonBtn.classList.toggle("active", mainView === "json");
+    kotlinBtn.classList.toggle("active", mainView === "kotlin");
+    codeBtn.classList.toggle("active", subView === "code");
+    treeBtn.classList.toggle("active", subView === "tree");
+  }
+
+  function renderViews() {
+    var showJsonCode = mainView === "json" && subView === "code";
+    var showJsonTree = mainView === "json" && subView === "tree";
+    var showKotlinCode = mainView === "kotlin" && subView === "code";
+    var showKotlinTree = mainView === "kotlin" && subView === "tree";
+
+    codeView.style.display = showJsonCode ? "flex" : "none";
+    treeView.style.display = showJsonTree ? "block" : "none";
+    kotlinCodeView.style.display = showKotlinCode ? "block" : "none";
+    kotlinView.style.display = showKotlinTree ? "block" : "none";
+
+    var showTreeTools = subView === "tree";
+    collapseAllBtn.style.display = showTreeTools ? "inline-block" : "none";
+    expandAllBtn.style.display = showTreeTools ? "inline-block" : "none";
+
+    if (showJsonTree) renderTree();
+    if (showKotlinTree) renderKotlin();
+  }
+
+  function setMain(m) {
+    mainView = m;
+    updateViewButtons();
+    if (m === "kotlin") renderKotlin();
+    renderViews();
+  }
+
+  function setSub(s) {
+    subView = s;
+    updateViewButtons();
+    renderViews();
+  }
+
+  function collapseAllTrees() {
+    if (subView !== "tree") return;
+    if (mainView === "json") {
+      var nodes = treeView.querySelectorAll(".tree-node");
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        if (!node.querySelector(".tree-children")) continue;
+        node.classList.add("collapsed");
+        var toggle = node.querySelector(".tree-toggle");
+        if (toggle) toggle.textContent = "\u25B8";
+        var bracket = node.querySelector(".tree-bracket");
+        if (bracket && bracket.textContent.length >= 2) {
+          var open = bracket.textContent.charAt(0);
+          var close = open === "[" ? "]" : "}";
+          bracket.textContent = open + "\u2026" + close;
+        }
+      }
+    } else {
+      var knodes = kotlinView.querySelectorAll(".kt-node");
+      for (var j = 0; j < knodes.length; j++) {
+        var knode = knodes[j];
+        if (!knode.querySelector(".kt-body")) continue;
+        knode.classList.add("collapsed");
+        var ktoggle = knode.querySelector(".kt-toggle");
+        if (ktoggle) ktoggle.textContent = "\u25B8";
+      }
+    }
+  }
+
+  function expandAllTrees() {
+    if (subView !== "tree") return;
+    if (mainView === "json") {
+      var nodes = treeView.querySelectorAll(".tree-node");
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        if (!node.querySelector(".tree-children")) continue;
+        node.classList.remove("collapsed");
+        var toggle = node.querySelector(".tree-toggle");
+        if (toggle) toggle.textContent = "\u25BE";
+        var bracket = node.querySelector(".tree-bracket");
+        if (bracket && bracket.textContent.length >= 2) {
+          var open = bracket.textContent.charAt(0);
+          var close = open === "[" ? "]" : "}";
+          bracket.textContent = open + close;
+        }
+      }
+    } else {
+      var knodes = kotlinView.querySelectorAll(".kt-node");
+      for (var j = 0; j < knodes.length; j++) {
+        var knode = knodes[j];
+        if (!knode.querySelector(".kt-body")) continue;
+        knode.classList.remove("collapsed");
+        var ktoggle = knode.querySelector(".kt-toggle");
+        if (ktoggle) ktoggle.textContent = "\u25BE";
+      }
+    }
+  }
+
+  /* ---------- Output ---------- */
+
+  function setOutput(text, value) {
+    output.value = text;
+    hasValue = typeof value !== "undefined";
+    currentValue = value;
+    drawGutter(output, outputGutter);
+    updateOutputInfo();
+    updateOutputPos();
+    if (mainView === "json" && subView === "tree") renderTree();
+    if (mainView === "kotlin") renderKotlin();
+  }
+
+  function run(action) {
+    var text = input.value;
+    if (!text.trim()) {
+      showToast("Paste JSON first.", "error");
+      return;
+    }
+    var parsed = parseInputText(text);
+    var autoFixed = !!parsed.autoFixed;
+    if (!parsed.ok) {
+      if (action !== "validate") setOutput("", undefined);
+      showToast("Invalid JSON: " + parsed.error, "error");
+      return;
+    }
+    if (action === "validate") {
+      showToast(autoFixed ? "Fixed JSON errors. Valid JSON." : "Valid JSON.", "success");
+      return;
+    }
+    if (action === "format") {
+      setOutput(JSON.stringify(parsed.value, null, Number(indentSel.value)), parsed.value);
+      showToast(autoFixed ? "Fixed JSON errors and formatted." : "Formatted. Valid JSON.", "success");
+    } else if (action === "minify") {
+      setOutput(JSON.stringify(parsed.value), parsed.value);
+      showToast(autoFixed ? "Fixed JSON errors and minified." : "Minified. Valid JSON.", "success");
+    }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) resolve(); else reject(new Error("copy failed"));
+    });
+  }
+
+  function onCopy() {
+    var text;
+    if (mainView === "kotlin") text = kotlinText;
+    else text = output.value || input.value;
+    if (!text) {
+      showToast("Nothing to copy.", "error");
+      return;
+    }
+    copyText(text).then(function () {
+      showToast("Copied to clipboard.", "success");
+    }, function () {
+      showToast("Copy failed. Select the text and copy it manually.", "error");
+    });
+  }
+
+  function onDownload() {
+    if (mainView === "kotlin") {
+      if (!kotlinText) {
+        showToast("Nothing to download yet. Format JSON or paste JSON first.", "error");
+        return;
+      }
+      var kblob = new Blob([kotlinText], { type: "text/plain" });
+      var kurl = URL.createObjectURL(kblob);
+      var ka = document.createElement("a");
+      ka.href = kurl;
+      ka.download = "Model.kt";
+      document.body.appendChild(ka);
+      ka.click();
+      document.body.removeChild(ka);
+      setTimeout(function () { URL.revokeObjectURL(kurl); }, 1000);
+      showToast("Downloaded Model.kt.", "success");
+      return;
+    }
+    if (!output.value) {
+      showToast("Nothing to download yet. Format or minify first.", "error");
+      return;
+    }
+    var blob = new Blob([output.value], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "data.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showToast("Downloaded data.json.", "success");
+  }
+
+  function onSample() {
+    input.value = SAMPLE;
+    drawGutter(input, inputGutter);
+    inputInfo.textContent = "Chars: " + SAMPLE.length;
+    updateInputPos();
+    input.focus();
+  }
+
+  function onClear() {
+    input.value = "";
+    setOutput("", undefined);
+    drawGutter(input, inputGutter);
+    inputInfo.textContent = "Chars: 0";
+    updateInputPos();
+    input.focus();
+  }
+
+  function refreshInput() {
+    drawGutter(input, inputGutter);
+    inputInfo.textContent = "Chars: " + input.value.length;
+    updateInputPos();
+  }
+
+  function toggleInput() {
+    var collapsed = inputCard.classList.toggle("collapsed");
+    toggleInputBtn.textContent = collapsed ? "Expand" : "Minimize";
+    inputFab.classList.toggle("show", collapsed);
+    drawGutter(output, outputGutter);
+    drawGutter(input, inputGutter);
+  }
+
+  function toggleFull() {
+    var full = outputCard.classList.toggle("fullscreen");
+    fullBtn.textContent = full ? "Exit" : "Full";
+    fullBtn.classList.toggle("active", full);
+  }
+
+  input.addEventListener("input", refreshInput);
+  input.addEventListener("click", updateInputPos);
+  input.addEventListener("keyup", updateInputPos);
+  input.addEventListener("select", updateInputPos);
+  input.addEventListener("scroll", function () {
+    inputGutter.scrollTop = input.scrollTop;
+  });
+  input.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      run("format");
+    }
+  });
+  output.addEventListener("scroll", function () {
+    outputGutter.scrollTop = output.scrollTop;
+  });
+  output.addEventListener("click", updateOutputPos);
+  output.addEventListener("keyup", updateOutputPos);
+  output.addEventListener("select", updateOutputPos);
+  gotoBtn.addEventListener("click", goToLineCol);
+  gotoLine.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); goToLineCol(); }
+  });
+  gotoCol.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); goToLineCol(); }
+  });
+  gotoLine.addEventListener("input", function () { fitField(gotoLine); });
+  gotoCol.addEventListener("input", function () { fitField(gotoCol); });
+  inputGotoBtn.addEventListener("click", goToInputLineCol);
+  inputGotoLine.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); goToInputLineCol(); }
+  });
+  inputGotoCol.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); goToInputLineCol(); }
+  });
+  inputGotoLine.addEventListener("input", function () { fitField(inputGotoLine); });
+  inputGotoCol.addEventListener("input", function () { fitField(inputGotoCol); });
+  input.addEventListener("select", updateInputPos);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && outputCard.classList.contains("fullscreen")) {
+      toggleFull();
+    }
+  });
+
+  toastClose.addEventListener("click", function () {
+    clearTimeout(toastTimer);
+    toast.className = "toast";
+  });
+
+  $("formatBtn").addEventListener("click", function () { run("format"); });
+  $("validateBtn").addEventListener("click", function () { run("validate"); });
+  $("minifyBtn").addEventListener("click", function () { run("minify"); });
+  $("copyBtn").addEventListener("click", onCopy);
+  $("downloadBtn").addEventListener("click", onDownload);
+  $("sampleBtn").addEventListener("click", onSample);
+  $("clearBtn").addEventListener("click", onClear);
+  toggleInputBtn.addEventListener("click", toggleInput);
+  inputFab.addEventListener("click", toggleInput);
+  fullBtn.addEventListener("click", toggleFull);
+  jsonBtn.addEventListener("click", function () { setMain("json"); });
+  kotlinBtn.addEventListener("click", function () { setMain("kotlin"); });
+  codeBtn.addEventListener("click", function () { setSub("code"); });
+  treeBtn.addEventListener("click", function () { setSub("tree"); });
+  collapseAllBtn.addEventListener("click", collapseAllTrees);
+  expandAllBtn.addEventListener("click", expandAllTrees);
+
+  drawGutter(input, inputGutter);
+  drawGutter(output, outputGutter);
+  updateInputPos();
+  updateOutputInfo();
+  updateOutputPos();
+  fitField(gotoLine);
+  fitField(gotoCol);
+  fitField(inputGotoLine);
+  fitField(inputGotoCol);
+})();
+</script>
+</body>
+</html>
